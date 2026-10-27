@@ -22,24 +22,28 @@ class LLMBudgetExceededError(RuntimeError):
     """Raised when a run would exceed ``MAX_LLM_CALLS_PER_RUN``."""
 
 
-def _export_openai_key() -> None:
-    """Copy the OpenAI key from settings into the environment for LangChain.
+def _export_provider_key(model: str) -> None:
+    """Copy the provider's key from settings into the environment for LangChain.
 
     ``pydantic-settings`` reads ``.env`` into the ``Settings`` object but does not
-    export to ``os.environ``, which is where the OpenAI client looks for its key.
+    export to ``os.environ``, which is where the OpenAI and Groq clients look for their keys.
     """
-    if os.environ.get("OPENAI_API_KEY"):
-        return
-    key = get_settings().openai_api_key.get_secret_value()
-    if key:
-        os.environ["OPENAI_API_KEY"] = key
+    settings = get_settings()
+    keys = {
+        "openai:": ("OPENAI_API_KEY", settings.openai_api_key),
+        "groq:": ("GROQ_API_KEY", settings.groq_api_key),
+    }
+    for prefix, (env_name, secret) in keys.items():
+        if model.startswith(prefix) and not os.environ.get(env_name):
+            key = secret.get_secret_value()
+            if key:
+                os.environ[env_name] = key
 
 
 @lru_cache(maxsize=8)
 def get_chat_model(model: str, temperature: float = 0.0) -> BaseChatModel:
     """Return a cached chat model for a LangChain provider string (e.g. ``openai:gpt-4o-mini``)."""
-    if model.startswith("openai:"):
-        _export_openai_key()
+    _export_provider_key(model)
     return init_chat_model(model, temperature=temperature)
 
 
