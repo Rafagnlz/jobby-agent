@@ -58,12 +58,14 @@ _COST_HINTS = {
 
 
 def _client():
-    from job_scout.llm import _export_openai_key
+    from job_scout.llm import _export_provider_key
     from job_scout.tracing import configure_opik
 
     if not configure_opik():
         sys.exit("Opik is not configured (OPIK_API_KEY / OPIK_ENABLED).")
-    _export_openai_key()  # Opik's LLM judges (LiteLLM) read os.environ, not .env
+    # Opik's LLM judges (LiteLLM) read os.environ, not .env
+    _export_provider_key("openai:")
+    _export_provider_key("groq:")
     import opik
 
     return opik.Opik()
