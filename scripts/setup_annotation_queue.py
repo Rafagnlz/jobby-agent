@@ -75,8 +75,14 @@ def create_feedback_definitions(client) -> None:
     print("feedback definitions ensured: ranking_reasonable (0/1), letter_quality (1-5)")
 
 
-def _review_worthy_traces(client) -> list:
-    """Traces a human should look at: fabrication-flagged or low-fit runs."""
+def _review_worthy_traces(client, include_app_runs: bool = False) -> list:
+    """Traces a human should look at: fabrication-flagged or low-fit runs.
+
+    By default only the batch runs (tags ``tailor-batch`` / ``baseline-batch``).
+    ``include_app_runs`` also adds every run from the Gradio app (tag ``ui``), so a
+    user can review their own real searches and tailorings. A personal run is worth
+    human eyes even when it is not flagged.
+    """
     project = _project()
     picked: list = []
 
@@ -92,10 +98,15 @@ def _review_worthy_traces(client) -> list:
         if scores and max(scores) < LOW_FIT_THRESHOLD:
             picked.append(trace)
 
+    if include_app_runs:
+        for trace in client.search_traces(project_name=project, filter_string='name = "LangGraph"', truncate=False):
+            if "ui" in (trace.tags or []):
+                picked.append(trace)
+
     return picked
 
 
-def create_queue(client) -> None:
+def create_queue(client, include_app_runs: bool = False) -> None:
     create_feedback_definitions(client)
     queue = client.create_traces_annotation_queue(
         name=QUEUE_NAME,
@@ -108,7 +119,7 @@ def create_queue(client) -> None:
         comments_enabled=True,
         feedback_definition_names=["ranking_reasonable", "letter_quality"],
     )
-    traces = _review_worthy_traces(client)
+    traces = _review_worthy_traces(client, include_app_runs)
     if traces:
         queue.add_traces(traces)
     print(f"queue '{QUEUE_NAME}' ready with {len(traces)} traces (fabrication-flagged or max fit < {LOW_FIT_THRESHOLD}).")
@@ -171,11 +182,12 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--queue", action="store_true", help="create feedback definitions + queue, add traces")
     group.add_argument("--scaffold-calibration", action="store_true", help="sample the calibration CSV for hand labeling")
+    parser.add_argument("--include-app-runs", action="store_true", help="with --queue: also add my own runs from the app")
     args = parser.parse_args()
 
     client = _client()
     if args.queue:
-        create_queue(client)
+        create_queue(client, include_app_runs=args.include_app_runs)
     else:
         scaffold_calibration(client)
 
