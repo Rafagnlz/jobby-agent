@@ -31,6 +31,9 @@ class Settings(BaseSettings):
 
     scout_model: str = Field(default="openai:gpt-4o-mini", alias="SCOUT_MODEL")
     scout_tailor_model: str = Field(default="openai:gpt-4o-mini", alias="SCOUT_TAILOR_MODEL")
+    # The candidate's standing preferences for every tailoring ("highlight X, downplay Y").
+    # Emphasis only: the grounding rules still win, so a note can never add a fact.
+    scout_tailor_notes: str = Field(default="", alias="SCOUT_TAILOR_NOTES")
 
     openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
     groq_api_key: SecretStr = Field(default=SecretStr(""), alias="GROQ_API_KEY")

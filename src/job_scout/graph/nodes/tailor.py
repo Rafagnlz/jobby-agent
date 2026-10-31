@@ -16,16 +16,21 @@ Guards never raise: a missing search state or an unknown job id is recorded in
 
 from __future__ import annotations
 
+import re
+
 from job_scout.config import get_settings
 from job_scout.corpus import build_corpus
 from job_scout.graph.nodes.rank_jobs import _render_profile
-from job_scout.graph.prompts.tailor import RESEARCH_RULE, TAILOR_PROMPT
+from job_scout.graph.prompts.tailor import NOTES_RULE, RESEARCH_RULE, TAILOR_PROMPT
 from job_scout.graph.schemas import RankedJob, TailoringPack
 from job_scout.graph.state import AgentState
 from job_scout.llm import ensure_budget, get_chat_model
 from job_scout.tools.research import research_company
 
 _DESCRIPTION_LIMIT = 3000
+# "(cv-bullet-016)", "[li-pos-002-b1]", "(cv-bullet-021–cv-bullet-027)" and bare ids.
+_ID = r"(?:cv|li)-[a-z]+-\d{3}(?:-b\d+)?"
+_CORPUS_ID = re.compile(rf"\s*[\(\[]\s*{_ID}(?:\s*(?:[,;–—-]|and|to)?\s*{_ID})*\s*[\)\]]|\b{_ID}\b")
 
 
 def _render_job(ranked: RankedJob) -> str:
@@ -38,6 +43,25 @@ def _render_job(ranked: RankedJob) -> str:
         f"fit_score: {ranked.fit_score} — {ranked.fit_explanation}\n"
         f"description: {job.description[:_DESCRIPTION_LIMIT]}"
     )
+
+
+def _strip_corpus_ids(pack: TailoringPack) -> TailoringPack:
+    """Remove corpus ids the model leaks into prose, e.g. "(cv-bullet-016)".
+
+    The ids belong in ``corpus_ref`` only; in a letter a recruiter would read
+    them. Deterministic cleanup, so it holds whatever the prompt says.
+    """
+    pack.cover_letter = _clean(pack.cover_letter)
+    pack.cv.summary = _clean(pack.cv.summary)
+    for entry in pack.cv.experience:
+        for bullet in entry.bullets:
+            bullet.text = _clean(bullet.text)
+    return pack
+
+
+def _clean(text: str) -> str:
+    text = _CORPUS_ID.sub("", text)
+    return re.sub(r"[ \t]{2,}", " ", re.sub(r"\s+([.,;:])", r"\1", text)).strip()
 
 
 def tailor(state: AgentState) -> dict:
@@ -74,13 +98,16 @@ def tailor(state: AgentState) -> dict:
     ensure_budget(calls, 1, settings.max_llm_calls_per_run)
 
     model = get_chat_model(settings.scout_tailor_model, temperature=0.3).with_structured_output(TailoringPack)
+    extra_rules = [RESEARCH_RULE] if research else []
+    if settings.scout_tailor_notes.strip():
+        extra_rules.append(NOTES_RULE.format(notes=settings.scout_tailor_notes.strip()))
     prompt = TAILOR_PROMPT.format(
-        research_rule=RESEARCH_RULE if research else "",
+        research_rule="\n".join(extra_rules),
         profile=_render_profile(profile),
         corpus=corpus.render_for_prompt(),
         job=_render_job(ranked),
         research=research or "none",
     )
-    pack: TailoringPack = model.invoke(prompt)
+    pack: TailoringPack = _strip_corpus_ids(model.invoke(prompt))
 
     return {"tailoring": pack, "research_notes": research, "llm_calls": calls + 1, "errors": errors}

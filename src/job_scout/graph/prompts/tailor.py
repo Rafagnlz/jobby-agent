@@ -40,3 +40,9 @@ Company research (may be empty):
 
 # Appended to the rules only when research notes are present.
 RESEARCH_RULE = "- Company facts in the cover letter may only come from the company research below."
+
+# Appended only when the candidate set SCOUT_TAILOR_NOTES. Changes emphasis, never facts.
+NOTES_RULE = (
+    "- The candidate's own preferences for emphasis (follow them, but they never override the rules above "
+    "and never justify adding anything not in the corpus): {notes}"
+)

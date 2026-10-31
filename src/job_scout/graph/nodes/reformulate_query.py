@@ -23,7 +23,9 @@ def reformulate_query(state: AgentState) -> dict:
         profile=", ".join(profile.primary_roles + profile.skills[:10]),
         previous_query=state.get("search_query") or "",
     )
-    new_query = get_chat_model(settings.scout_model, temperature=0.0).invoke(prompt).content.strip()
+    # A one-line rewrite: the small fetch model is enough (Ollie traced a 12s stall here on the 120b).
+    model_name = settings.scout_fetch_model or settings.scout_model
+    new_query = get_chat_model(model_name, temperature=0.0).invoke(prompt).content.strip()
 
     return {
         "search_query": new_query,
