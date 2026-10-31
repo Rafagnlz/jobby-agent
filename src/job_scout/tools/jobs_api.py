@@ -45,6 +45,14 @@ _COUNTRY_CODES: dict[str, str] = {
     "brazil": "br", "brasil": "br", "são paulo": "br", "sao paulo": "br",
     "canada": "ca", "france": "fr", "spain": "es", "netherlands": "nl",
     "singapore": "sg", "poland": "pl", "italy": "it",
+    "colombia": "co", "medellín": "co", "medellin": "co", "bogotá": "co", "bogota": "co", "cali": "co",
+    "mexico": "mx", "méxico": "mx",
+}  # fmt: skip
+
+# Countries the Adzuna API serves (developer.adzuna.com). Colombia is NOT one of
+# them, so a Colombian search skips Adzuna instead of silently searching the US.
+_ADZUNA_COUNTRIES = {
+    "gb", "us", "at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "in", "it", "mx", "nl", "nz", "pl", "sg", "za",
 }  # fmt: skip
 
 
@@ -170,6 +178,8 @@ class AdzunaSource:
         if not self.available:
             return []
         code = country or location_to_country(location)
+        if code not in _ADZUNA_COUNTRIES:
+            return []
         params = {
             "app_id": self.app_id,
             "app_key": self.app_key,
