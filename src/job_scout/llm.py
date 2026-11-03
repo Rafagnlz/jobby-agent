@@ -47,6 +47,16 @@ def get_chat_model(model: str, temperature: float = 0.0) -> BaseChatModel:
     return init_chat_model(model, temperature=temperature)
 
 
+def structured_method(model: str) -> str:
+    """How to ask ``model`` for structured output.
+
+    Groq's open models break their tool-call JSON on long outputs ("Failed to parse
+    tool call arguments as JSON" on every try with a full CV, Nov 3 2026). Groq's
+    json_schema mode constrains the output to the schema, so it can't break.
+    """
+    return "json_schema" if model.startswith("groq:") else "function_calling"
+
+
 def ensure_budget(current_calls: int, planned: int, max_calls: int) -> None:
     """Raise ``LLMBudgetExceededError`` if ``planned`` more calls would exceed ``max_calls``."""
     if current_calls + planned > max_calls:

@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     # The candidate's standing preferences for every tailoring ("highlight X, downplay Y").
     # Emphasis only: the grounding rules still win, so a note can never add a fact.
     scout_tailor_notes: str = Field(default="", alias="SCOUT_TAILOR_NOTES")
+    # Contact line printed under the name on exported CVs (email · phone · LinkedIn URL).
+    scout_contact_line: str = Field(default="", alias="SCOUT_CONTACT_LINE")
 
     openai_api_key: SecretStr = Field(default=SecretStr(""), alias="OPENAI_API_KEY")
     groq_api_key: SecretStr = Field(default=SecretStr(""), alias="GROQ_API_KEY")
@@ -48,7 +50,6 @@ class Settings(BaseSettings):
     adzuna_app_key: SecretStr = Field(default=SecretStr(""), alias="ADZUNA_APP_KEY")
 
     tavily_api_key: SecretStr = Field(default=SecretStr(""), alias="TAVILY_API_KEY")
-
 
     max_llm_calls_per_run: int = Field(default=25, alias="MAX_LLM_CALLS_PER_RUN")
     scout_max_jobs: int = Field(default=10, alias="SCOUT_MAX_JOBS")
@@ -111,7 +112,6 @@ class Settings(BaseSettings):
     def has_opik(self) -> bool:
         """Whether Opik tracing is enabled and has an API key."""
         return self.opik_enabled and bool(self.opik_api_key.get_secret_value())
-
 
 
 @lru_cache(maxsize=1)

@@ -24,7 +24,7 @@ from job_scout.graph.nodes.rank_jobs import _render_profile
 from job_scout.graph.prompts.tailor import NOTES_RULE, RESEARCH_RULE, TAILOR_PROMPT
 from job_scout.graph.schemas import RankedJob, TailoringPack
 from job_scout.graph.state import AgentState
-from job_scout.llm import ensure_budget, get_chat_model
+from job_scout.llm import ensure_budget, get_chat_model, structured_method
 from job_scout.tools.research import research_company
 
 _DESCRIPTION_LIMIT = 3000
@@ -52,7 +52,10 @@ def _strip_corpus_ids(pack: TailoringPack) -> TailoringPack:
     them. Deterministic cleanup, so it holds whatever the prompt says.
     """
     pack.cover_letter = _clean(pack.cover_letter)
+    pack.cv.headline = _clean(pack.cv.headline)
     pack.cv.summary = _clean(pack.cv.summary)
+    pack.cv.skills = [_clean(s) for s in pack.cv.skills]
+    pack.cv.education = [_clean(e) for e in pack.cv.education]  # "(cv-bullet-045)" showed up here too
     for entry in pack.cv.experience:
         for bullet in entry.bullets:
             bullet.text = _clean(bullet.text)
@@ -97,7 +100,9 @@ def tailor(state: AgentState) -> dict:
     calls = state.get("llm_calls", 0)
     ensure_budget(calls, 1, settings.max_llm_calls_per_run)
 
-    model = get_chat_model(settings.scout_tailor_model, temperature=0.3).with_structured_output(TailoringPack)
+    model = get_chat_model(settings.scout_tailor_model, temperature=0.3).with_structured_output(
+        TailoringPack, method=structured_method(settings.scout_tailor_model)
+    )
     extra_rules = [RESEARCH_RULE] if research else []
     if settings.scout_tailor_notes.strip():
         extra_rules.append(NOTES_RULE.format(notes=settings.scout_tailor_notes.strip()))
